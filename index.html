@@ -295,9 +295,12 @@
         satelit: { nama: 'Satelit', checkboxId: 'chkRegion5', status: 'loading' }
     };
 
-    const URL_RADAR_EEC = "https://stamet-sentani.bmkg.go.id/radar/latest-image.png";
-    const URL_RADAR_CMAX = "https://stamet-sentani.bmkg.go.id/radar/sidarma";
-    const URL_SATELIT = "https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif";
+    const URL_RADAR_EEC = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/eec";
+    const URL_RADAR_CMAX = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/cmax";
+    const URL_SATELIT = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/satelit";
+    // const URL_RADAR_EEC = "https://stamet-sentani.bmkg.go.id/radar/latest-image.png";
+    // const URL_RADAR_CMAX = "https://stamet-sentani.bmkg.go.id/radar/sidarma";
+    // const URL_SATELIT = "https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif";
 
     function toggleTheme() {
         document.body.classList.toggle('light-mode');
