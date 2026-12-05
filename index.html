@@ -2,58 +2,183 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="referrer" content="no-referrer">
     <title>EWS BMKG Sentani - WebGIS</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
-        body { margin: 0; padding: 20px; font-family: Arial, sans-serif; display: flex; gap: 20px; background: #121212; color: #fff; transition: background 0.3s, color 0.3s; }
-        #map { width: 60%; height: 92vh; border-radius: 8px; }
-        #panel { width: 40%; display: flex; flex-direction: column; gap: 10px; }
-        textarea { width: 100%; height: 230px; background: #1e1e1e; color: #00ff66; border: 1px solid #444; border-radius: 5px; padding: 10px; font-family: monospace; font-size: 13px; box-sizing: border-box; transition: background 0.3s, color 0.3s; }
-        .mode-btn { padding: 8px; border: none; cursor: pointer; border-radius: 5px; font-weight: bold; width: 48%; transition: all 0.2s; opacity: 0.45; }
+        body {
+            margin: 0;
+            padding: 16px;
+            height: 100vh;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+            display: flex;
+            gap: 16px;
+            background: #121212;
+            color: #fff;
+            transition: background 0.3s, color 0.3s;
+            overflow: hidden;
+        }
+        #map {
+            width: 60%;
+            height: 100%;
+            border-radius: 8px;
+        }
+        #panel {
+            width: 40%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            overflow-y: auto;
+            padding-right: 4px;
+            box-sizing: border-box;
+        }
+        textarea {
+            width: 100%;
+            flex: 1;
+            min-height: 150px;
+            background: #1e1e1e;
+            color: #00ff66;
+            border: 1px solid #444;
+            border-radius: 5px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 13px;
+            box-sizing: border-box;
+            resize: vertical;
+            transition: background 0.3s, color 0.3s;
+        }
+        .mode-btn-group {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .mode-btn {
+            padding: 8px;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-weight: bold;
+            width: 50%;
+            transition: all 0.2s;
+            opacity: 0.45;
+        }
         .btn-utama { background: #ff4d4d; color: white; }
         .btn-luas { background: #ffcc00; color: black; }
-        .mode-btn.active { opacity: 1; transform: scale(1.02); box-shadow: 0 0 0 3px #008cba; }
-        .grid-time { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-        input[type="time"], select { padding: 6px; border-radius: 5px; border: 1px solid #444; background: #222; color: white; width: 100%; box-sizing: border-box; transition: background 0.3s, color 0.3s; }
+        .mode-btn.active {
+            opacity: 1;
+            transform: scale(1.01);
+            box-shadow: 0 0 0 3px #008cba;
+        }
+        .grid-time {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+        input[type="time"], select {
+            padding: 6px;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background: #222;
+            color: white;
+            width: 100%;
+            box-sizing: border-box;
+            transition: background 0.3s, color 0.3s;
+        }
         label { font-size: 12px; color: #ccc; }
-        .action-btn { padding: 8px; background: #333; color: white; border: 1px solid #555; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .action-btn {
+            padding: 8px;
+            background: #333;
+            color: white;
+            border: 1px solid #555;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
         .action-btn:hover { background: #444; }
-        .btn-copy { background: #008cba; border: none; padding: 10px; font-size: 14px; width: 100%; }
+        .btn-copy {
+            background: #008cba;
+            border: none;
+            padding: 10px;
+            font-size: 14px;
+            width: 100%;
+            color: #fff;
+        }
         .btn-copy:hover { background: #007399; }
-        .layer-box { background: #1e1e1e; padding: 10px; border-radius: 5px; border: 1px solid #333; font-size: 12px; display: flex; flex-direction: column; gap: 8px; transition: background 0.3s; }
-        .layer-row { display: flex; justify-content: space-between; align-items: center; }
-        .layer-controls { display: flex; align-items: center; gap: 8px; }
-        
+
+        .layer-box {
+            background: #1e1e1e;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #333;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: background 0.3s;
+        }
+        .layer-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .layer-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .lbl-eec { font-weight: bold; color: #00aaff; }
+        .lbl-cmax { font-weight: bold; color: #00ff66; }
+        .lbl-sat { font-weight: bold; color: #ffcc00; }
+
         .status-update {
             background: #2a2a2a;
             padding: 8px;
             border-radius: 5px;
+            border: 1px solid #333;
             border-left: 4px solid #00ff66;
             font-size: 11px;
             color: #ddd;
             display: flex;
             justify-content: space-between;
+            align-items: center;
+            gap: 8px;
             transition: background 0.3s;
         }
-        .waktu-teks { font-weight: bold; color: #00ff66; }
+        .waktu-teks { font-weight: bold; color: #00ff66; text-align: right; }
 
         body.light-mode { background: #eef2f5; color: #111; }
-        body.light-mode .layer-box, 
-        body.light-mode .status-update { background: #ffffff; border-color: #ccc; color: #222; }
+        body.light-mode .layer-box { background: #ffffff; border-color: #ccc; color: #222; }
+        body.light-mode .status-update {
+            background: #ffffff;
+            border: 1px solid #ccc;
+            border-left: 4px solid #00802b;
+            color: #222;
+        }
+        body.light-mode .waktu-teks { color: #00802b; }
+        body.light-mode .lbl-eec { color: #0066cc; }
+        body.light-mode .lbl-cmax { color: #00802b; }
+        body.light-mode .lbl-sat { color: #b86e00; }
         body.light-mode textarea { background: #ffffff; color: #00802b; border-color: #ccc; }
-        body.light-mode input[type="time"], 
+        body.light-mode input[type="time"],
         body.light-mode select { background: #ffffff; color: #111; border-color: #ccc; }
         body.light-mode label { color: #555; }
         body.light-mode .action-btn { background: #e0e0e0; color: #111; border-color: #bbb; }
         body.light-mode .action-btn:hover { background: #d0d0d0; }
         body.light-mode .btn-copy { background: #008cba; color: #fff; }
+        body.light-mode .btn-copy:hover { background: #007399; }
 
         .btn-theme {
-            background: #333; color: #fff; border: 1px solid #555;
-            padding: 5px 10px; border-radius: 5px; cursor: pointer;
-            font-size: 12px; font-weight: bold; transition: all 0.3s;
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+            transition: all 0.3s;
         }
         body.light-mode .btn-theme { background: #ffffff; color: #111; border-color: #ccc; }
     </style>
@@ -67,15 +192,15 @@
         <h2 style="margin: 0;">EWS BMKG Sentani</h2>
         <button id="btnTheme" class="btn-theme" onclick="toggleTheme()">🌙 Mode Gelap</button>
     </div>
-    
-    <div class="status-update">
+
+    <div class="status-update" id="boxStatus">
         <span>Status Data Layer (Otomatis tiap 5 menit):</span>
         <span id="labelWaktuUpdate" class="waktu-teks">Memuat sinkronisasi awal...</span>
     </div>
 
     <div class="layer-box">
         <div class="layer-row">
-            <span style="font-weight: bold; color: #00aaff;">1. Radar Lokal (EEC Edge):</span>
+            <span class="lbl-eec">1. Radar Lokal (EEC Edge):</span>
             <div class="layer-controls">
                 <input type="checkbox" id="chkRadarEEC" checked onchange="toggleLayer(radarLokalEEC, 'chkRadarEEC')">
                 <label for="chkRadarEEC">Tampil</label>
@@ -84,7 +209,7 @@
         </div>
 
         <div class="layer-row">
-            <span style="font-weight: bold; color: #00ff66;">2. Radar Jayapura (CMAX):</span>
+            <span class="lbl-cmax">2. Radar Jayapura (CMAX):</span>
             <div class="layer-controls">
                 <input type="checkbox" id="chkRadar" onchange="toggleLayer(radarLayer, 'chkRadar')">
                 <label for="chkRadar">Tampil</label>
@@ -93,7 +218,7 @@
         </div>
 
         <div class="layer-row">
-            <span style="font-weight: bold; color: #ffcc00;">3. Satelit Region 5 (GIF):</span>
+            <span class="lbl-sat">3. Satelit Region 5 (GIF):</span>
             <div class="layer-controls">
                 <input type="checkbox" id="chkRegion5" checked onchange="toggleLayer(satelitRegion5, 'chkRegion5')">
                 <label for="chkRegion5">Tampil</label>
@@ -124,8 +249,10 @@
             <label>Mode Klik Peta:</label>
             <span id="indikatorMode" style="font-size: 11px; font-weight: bold; color: #d9534f;">● Mode: Wilayah Utama (Merah)</span>
         </div>
-        <button id="btnUtama" class="mode-btn btn-utama active" onclick="setMode('utama')">Wilayah Utama (Merah)</button>
-        <button id="btnLuas" class="mode-btn btn-luas" onclick="setMode('luas')">Perluasan (Kuning)</button>
+        <div class="mode-btn-group">
+            <button id="btnUtama" class="mode-btn btn-utama active" onclick="setMode('utama')">Wilayah Utama (Merah)</button>
+            <button id="btnLuas" class="mode-btn btn-luas" onclick="setMode('luas')">Perluasan (Kuning)</button>
+        </div>
     </div>
 
     <div class="grid-time">
@@ -147,7 +274,7 @@
         <button onclick="resetSelection()" class="action-btn" style="width: 100%;">🔄 Reset Pilihan Peta</button>
     </div>
 
-    <h3 style="margin: 5px 0 0 0;">Format Teks Siap Rilis:</h3>
+    <h3 style="margin: 2px 0 0 0; font-size: 15px;">Format Teks Siap Rilis:</h3>
     <textarea id="teksHasil" readonly></textarea>
     <button onclick="copyToClipboard()" class="action-btn btn-copy">📋 Salin Teks Peringatan</button>
 </div>
@@ -162,10 +289,21 @@
     let satelitRegion5;
     let isManualTime = false;
 
+    const statusLayer = {
+        eec: { nama: 'Radar EEC', checkboxId: 'chkRadarEEC', status: 'loading' },
+        cmax: { nama: 'Radar CMAX', checkboxId: 'chkRadar', status: 'idle' },
+        satelit: { nama: 'Satelit', checkboxId: 'chkRegion5', status: 'loading' }
+    };
+
+    const URL_RADAR_EEC = "https://stamet-sentani.bmkg.go.id/radar/latest-image.png";
+    const URL_RADAR_CMAX = "https://stamet-sentani.bmkg.go.id/radar/sidarma";
+    const URL_SATELIT = "https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif";
+
     function toggleTheme() {
         document.body.classList.toggle('light-mode');
         const isLight = document.body.classList.contains('light-mode');
         document.getElementById('btnTheme').innerText = isLight ? '🌙 Mode Gelap' : '☀️ Mode Terang';
+        renderStatusLayer();
     }
 
     const map = L.map('map').setView([-2.900000, 139.900000], 9);
@@ -176,57 +314,122 @@
     const boundsRadarJayapura = [[-4.823000, 138.235000], [-0.323000, 142.735000]];
     const boundsSatelitRegion5 = [[-15.394000, 129.963000], [5.348000, 150.005000]];
 
-    radarLokalEEC = L.imageOverlay("https://stamet-sentani.bmkg.go.id/radar/latest-image.png?t=" + new Date().getTime(), boundsRadarJayapura, {
-        opacity: 0.75, interactive: false
-    }).addTo(map);
+    function getWaktuWIT() {
+        const now = new Date();
+        const witString = now.toLocaleString("en-US", { timeZone: "Asia/Jayapura" });
+        return new Date(witString);
+    }
 
-    radarLayer = L.imageOverlay("https://stamet-sentani.bmkg.go.id/radar/sidarma?t=" + new Date().getTime(), boundsRadarJayapura, {
-        opacity: 0.75, interactive: false
-    }); 
+    function renderStatusLayer() {
+        const label = document.getElementById('labelWaktuUpdate');
+        const box = document.getElementById('boxStatus');
+        const isLight = document.body.classList.contains('light-mode');
 
-    satelitRegion5 = L.imageOverlay("https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif?t=" + new Date().getTime(), boundsSatelitRegion5, {
-        opacity: 0.50, interactive: false
-    }).addTo(map);
+        const aktif = Object.values(statusLayer).filter(item => document.getElementById(item.checkboxId).checked);
+        const gagal = aktif.filter(item => item.status === 'error');
+        const sukses = aktif.filter(item => item.status === 'ok');
+
+        if (aktif.length === 0) {
+            label.innerText = 'Semua layer nonaktif';
+            label.style.color = isLight ? '#666' : '#aaa';
+            box.style.borderLeftColor = '#888';
+            return;
+        }
+
+        if (gagal.length > 0 && sukses.length === 0) {
+            label.innerText = 'Gagal memuat layer BMKG (diblokir server)';
+            label.style.color = '#d9534f';
+            box.style.borderLeftColor = '#d9534f';
+            return;
+        }
+
+        const now = getWaktuWIT();
+        const jam = String(now.getHours()).padStart(2, '0');
+        const menit = String(now.getMinutes()).padStart(2, '0');
+        const detik = String(now.getSeconds()).padStart(2, '0');
+
+        if (gagal.length > 0) {
+            const namaGagal = gagal.map(g => g.nama).join(', ');
+            label.innerText = `Sebagian gagal (${namaGagal}) - ${jam}:${menit} WIT`;
+            label.style.color = isLight ? '#b86e00' : '#ffcc00';
+            box.style.borderLeftColor = '#ffcc00';
+            return;
+        }
+
+        if (sukses.length > 0) {
+            const warnaOk = isLight ? '#00802b' : '#00ff66';
+            label.innerText = `Terakhir ditarik: ${jam}:${menit}:${detik} WIT`;
+            label.style.color = warnaOk;
+            box.style.borderLeftColor = warnaOk;
+        }
+    }
+
+    function buatOverlayBMKG(urlBase, bounds, options, keyStatus) {
+        const img = document.createElement('img');
+        img.referrerPolicy = 'no-referrer';
+
+        img.addEventListener('load', () => {
+            statusLayer[keyStatus].status = 'ok';
+            renderStatusLayer();
+        });
+
+        img.addEventListener('error', () => {
+            statusLayer[keyStatus].status = 'error';
+            renderStatusLayer();
+        });
+
+        img.src = urlBase + "?t=" + new Date().getTime();
+
+        const overlay = L.imageOverlay(img, bounds, options);
+        overlay._imgEl = img;
+        overlay._urlBase = urlBase;
+        overlay._keyStatus = keyStatus;
+        overlay.perbaruiUrl = function(ts) {
+            statusLayer[this._keyStatus].status = 'loading';
+            this._imgEl.src = this._urlBase + "?t=" + ts;
+        };
+        return overlay;
+    }
+
+    radarLokalEEC = buatOverlayBMKG(
+        URL_RADAR_EEC,
+        boundsRadarJayapura,
+        { opacity: 0.75, interactive: false },
+        'eec'
+    ).addTo(map);
+
+    radarLayer = buatOverlayBMKG(
+        URL_RADAR_CMAX,
+        boundsRadarJayapura,
+        { opacity: 0.75, interactive: false },
+        'cmax'
+    );
+
+    satelitRegion5 = buatOverlayBMKG(
+        URL_SATELIT,
+        boundsSatelitRegion5,
+        { opacity: 0.50, interactive: false },
+        'satelit'
+    ).addTo(map);
 
     function toggleLayer(layerObject, checkboxId) {
         if (document.getElementById(checkboxId).checked) {
             map.addLayer(layerObject);
+            if (geojsonLayer) geojsonLayer.bringToFront();
         } else {
             map.removeLayer(layerObject);
         }
+        renderStatusLayer();
     }
 
-    function getWaktuWIT() {
-        const now = new Date();
-        const witString = now.toLocaleString("en-US", { timeZone: "Asia/Jayapura" });
-        return new Date(witString); 
-    }
-
-    function perbaruiLabelWaktu() {
-        const now = getWaktuWIT(); 
-        const jam = String(now.getHours()).padStart(2, '0');
-        const menit = String(now.getMinutes()).padStart(2, '0');
-        const detik = String(now.getSeconds()).padStart(2, '0');
-        
-        const label = document.getElementById('labelWaktuUpdate');
-        label.innerText = `Terakhir ditarik: ${jam}:${menit}:${detik} WIT`;
-        
-        label.style.color = "#ffffff";
-        setTimeout(() => { 
-            const isLight = document.body.classList.contains('light-mode');
-            label.style.color = isLight ? "#00802b" : "#00ff66"; 
-        }, 500);
-    }
-    
-    perbaruiLabelWaktu();
-
-    setInterval(() => {
+    function perbaruiSemuaLayer() {
         const ts = new Date().getTime();
-        if (radarLokalEEC) radarLokalEEC.setUrl("https://stamet-sentani.bmkg.go.id/radar/latest-image.png?t=" + ts);
-        if (radarLayer) radarLayer.setUrl("https://stamet-sentani.bmkg.go.id/radar/sidarma?t=" + ts);
-        if (satelitRegion5) satelitRegion5.setUrl("https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif?t=" + ts);
-        perbaruiLabelWaktu();
-    }, 300000);
+        if (radarLokalEEC) radarLokalEEC.perbaruiUrl(ts);
+        if (radarLayer) radarLayer.perbaruiUrl(ts);
+        if (satelitRegion5) satelitRegion5.perbaruiUrl(ts);
+    }
+
+    setInterval(perbaruiSemuaLayer, 300000);
 
     function getNamaKecamatan(feature) {
         const p = feature.properties;
@@ -237,11 +440,11 @@
         .then(res => res.json())
         .then(data => {
             geojsonLayer = L.geoJSON(data, {
-                style: () => ({ fillColor: '#3186cc', weight: 1.5, color: '#ffffff', fillOpacity: 0.3 }),
+                style: () => ({ fillColor: '#3186cc', weight: 1.5, color: '#2c3e50', fillOpacity: 0.08 }),
                 onEachFeature: (feature, layer) => {
                     const namaKec = getNamaKecamatan(feature);
                     layer.bindTooltip(namaKec);
-                    
+
                     layer.on('click', () => {
                         const kondisi = document.getElementById('kondisiCuaca').value;
                         if (!kondisi) {
@@ -252,17 +455,25 @@
 
                         if (currentMode === 'utama') {
                             wilayahLuas = wilayahLuas.filter(k => k !== namaKec);
-                            if (!wilayahUtama.includes(namaKec)) wilayahUtama.push(namaKec);
+                            if (wilayahUtama.includes(namaKec)) {
+                                wilayahUtama = wilayahUtama.filter(k => k !== namaKec);
+                            } else {
+                                wilayahUtama.push(namaKec);
+                            }
                         } else {
                             wilayahUtama = wilayahUtama.filter(k => k !== namaKec);
-                            if (!wilayahLuas.includes(namaKec)) wilayahLuas.push(namaKec);
+                            if (wilayahLuas.includes(namaKec)) {
+                                wilayahLuas = wilayahLuas.filter(k => k !== namaKec);
+                            } else {
+                                wilayahLuas.push(namaKec);
+                            }
                         }
                         updateMapStyles();
                         generateText();
                     });
                 }
             }).addTo(map);
-            
+
             geojsonLayer.bringToFront();
             map.fitBounds(geojsonLayer.getBounds());
         });
@@ -271,7 +482,7 @@
         currentMode = mode;
         document.getElementById('btnUtama').classList.toggle('active', mode === 'utama');
         document.getElementById('btnLuas').classList.toggle('active', mode === 'luas');
-        
+
         const labelMode = document.getElementById('indikatorMode');
         if (mode === 'utama') {
             labelMode.innerText = "● Mode: Wilayah Utama (Merah)";
@@ -283,25 +494,26 @@
     }
 
     function updateMapStyles() {
+        if (!geojsonLayer) return;
         geojsonLayer.eachLayer(layer => {
             const namaKec = getNamaKecamatan(layer.feature);
             if (wilayahUtama.includes(namaKec)) {
-                layer.setStyle({ fillColor: 'red', fillOpacity: 0.7, color: 'black' });
+                layer.setStyle({ fillColor: 'red', fillOpacity: 0.65, color: 'black' });
             } else if (wilayahLuas.includes(namaKec)) {
-                layer.setStyle({ fillColor: 'yellow', fillOpacity: 0.7, color: 'black' });
+                layer.setStyle({ fillColor: 'yellow', fillOpacity: 0.65, color: 'black' });
             } else {
-                layer.setStyle({ fillColor: '#3186cc', fillOpacity: 0.3, color: '#ffffff' });
+                layer.setStyle({ fillColor: '#3186cc', fillOpacity: 0.08, color: '#2c3e50' });
             }
         });
     }
 
     function setInitialTime() {
-        const now = getWaktuWIT(); 
+        const now = getWaktuWIT();
         document.getElementById('waktuRilis').value = formatTimeInput(now);
-        
+
         const berlaku = new Date(now.getTime() + 10 * 60000);
         document.getElementById('waktuBerlaku').value = formatTimeInput(berlaku);
-        
+
         const selesai = new Date(berlaku.getTime() + 120 * 60000);
         document.getElementById('waktuSelesai').value = formatTimeInput(selesai);
         generateText();
@@ -374,7 +586,7 @@
         const strLuas = wilayahLuas.length ? wilayahLuas.join(', ') : '...';
 
         const bulanIndo = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-        
+
         const dateRilis = getWaktuWIT();
         if (rilisStr) {
             const [h, m] = rilisStr.split(':').map(Number);
@@ -409,7 +621,7 @@
         const judulHeader = jenis === 'update' ? 'Update Peringatan Dini Cuaca Kabupaten Jayapura' : 'Peringatan Dini Cuaca Kabupaten Jayapura';
         const frasaPotensi = jenis === 'update' ? 'Masih berpotensi terjadi' : 'Berpotensi terjadi';
 
-        document.getElementById('teksHasil').value = 
+        document.getElementById('teksHasil').value =
 `${judulHeader}
 Tanggal ${tglRilisStr} pukul ${rilisFormatted} WIT
 ${frasaPotensi} ${frasaCuaca} pada pukul ${berlakuFormatted} WIT di Kabupaten Jayapura: ${strUtama} dan Sekitarnya.
@@ -437,14 +649,9 @@ Prakirawan - BMKG Sentani https://bmkg.go.id`;
 
     setInitialTime();
 
-    // Memperbarui data secara instan saat tab kembali dibuka/dilihat
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
-            const ts = new Date().getTime();
-            if (radarLokalEEC) radarLokalEEC.setUrl("https://stamet-sentani.bmkg.go.id/radar/latest-image.png?t=" + ts);
-            if (radarLayer) radarLayer.setUrl("https://stamet-sentani.bmkg.go.id/radar/sidarma?t=" + ts);
-            if (satelitRegion5) satelitRegion5.setUrl("https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif?t=" + ts);
-            perbaruiLabelWaktu();
+            perbaruiSemuaLayer();
         }
     });
 </script>
