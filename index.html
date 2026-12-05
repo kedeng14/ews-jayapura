@@ -37,7 +37,7 @@
         textarea {
             width: 100%;
             flex: 1;
-            min-height: 150px;
+            min-height: 140px;
             background: #1e1e1e;
             color: #00ff66;
             border: 1px solid #444;
@@ -95,8 +95,25 @@
             border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
+            font-size: 12px;
         }
         .action-btn:hover { background: #444; }
+        .btn-smart {
+            background: #0f766e;
+            border-color: #14b8a6;
+            color: #fff;
+        }
+        .btn-smart:hover { background: #115e59; }
+        .btn-mask {
+            background: #27272a;
+            border-color: #52525b;
+            color: #e4e4e7;
+        }
+        .btn-mask.active-mask {
+            background: #7c2d12;
+            border-color: #fb923c;
+            color: #fed7aa;
+        }
         .btn-copy {
             background: #008cba;
             border: none;
@@ -132,6 +149,25 @@
         .lbl-cmax { font-weight: bold; color: #00ff66; }
         .lbl-sat { font-weight: bold; color: #ffcc00; }
 
+        .smart-box {
+            background: #1e1e1e;
+            padding: 8px 10px;
+            border-radius: 5px;
+            border: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .smart-row {
+            display: flex;
+            gap: 8px;
+        }
+        .smart-info {
+            font-size: 11px;
+            color: #9ca3af;
+            line-height: 1.35;
+        }
+
         .status-update {
             background: #2a2a2a;
             padding: 8px;
@@ -149,7 +185,13 @@
         .waktu-teks { font-weight: bold; color: #00ff66; text-align: right; }
 
         body.light-mode { background: #eef2f5; color: #111; }
-        body.light-mode .layer-box { background: #ffffff; border-color: #ccc; color: #222; }
+        body.light-mode .layer-box,
+        body.light-mode .smart-box { background: #ffffff; border-color: #ccc; color: #222; }
+        body.light-mode .smart-info { color: #555; }
+        body.light-mode .btn-smart { background: #0d9488; border-color: #0f766e; color: #fff; }
+        body.light-mode .btn-smart:hover { background: #0f766e; }
+        body.light-mode .btn-mask { background: #f3f4f6; border-color: #cbd5e1; color: #1f2937; }
+        body.light-mode .btn-mask.active-mask { background: #ffedd5; border-color: #ea580c; color: #9a3412; }
         body.light-mode .status-update {
             background: #ffffff;
             border: 1px solid #ccc;
@@ -227,6 +269,20 @@
         </div>
     </div>
 
+    <div class="smart-box">
+        <div class="smart-row">
+            <button type="button" onclick="runSmartAssist()" class="action-btn btn-smart" style="flex: 1;">
+                ⚡ Smart Assist Radar
+            </button>
+            <button type="button" id="btnClutterMask" onclick="toggleClutterMask()" class="action-btn btn-mask">
+                🎯 Rekam Clutter Cerah
+            </button>
+        </div>
+        <div id="smartStatus" class="smart-info">
+            Filter despeckle 5×5 aktif untuk meredam bintik clutter & ring radar.
+        </div>
+    </div>
+
     <div>
         <label>Jenis Peringatan:</label>
         <select id="jenisPeringatan" onchange="generateText()">
@@ -288,6 +344,18 @@
     let radarLayer;
     let satelitRegion5;
     let isManualTime = false;
+    let lastRefreshAt = 0;
+
+    // Struktur data spasial distrik untuk Smart Assist
+    const districtEntries = [];
+    const CLUTTER_STORAGE_KEY = 'ews_sentani_clutter_mask_v1';
+    let savedClutterMask = null;
+    try {
+        const rawMask = localStorage.getItem(CLUTTER_STORAGE_KEY);
+        if (rawMask) savedClutterMask = JSON.parse(rawMask);
+    } catch (_) {
+        savedClutterMask = null;
+    }
 
     const statusLayer = {
         eec: { nama: 'Radar EEC', checkboxId: 'chkRadarEEC', status: 'loading' },
@@ -298,9 +366,6 @@
     const URL_RADAR_EEC = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/eec";
     const URL_RADAR_CMAX = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/cmax";
     const URL_SATELIT = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/satelit";
-    // const URL_RADAR_EEC = "https://stamet-sentani.bmkg.go.id/radar/latest-image.png";
-    // const URL_RADAR_CMAX = "https://stamet-sentani.bmkg.go.id/radar/sidarma";
-    // const URL_SATELIT = "https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif";
 
     function toggleTheme() {
         document.body.classList.toggle('light-mode');
@@ -340,7 +405,7 @@
         }
 
         if (gagal.length > 0 && sukses.length === 0) {
-            label.innerText = 'Gagal memuat layer BMKG (diblokir server)';
+            label.innerText = 'Gagal memuat layer BMKG';
             label.style.color = '#d9534f';
             box.style.borderLeftColor = '#d9534f';
             return;
@@ -367,9 +432,10 @@
         }
     }
 
-    function buatOverlayBMKG(urlBase, bounds, options, keyStatus) {
+    function buatOverlayBMKG(urlBase, bounds, options, keyStatus, autoAdd = false) {
         const img = document.createElement('img');
         img.referrerPolicy = 'no-referrer';
+        img.crossOrigin = 'anonymous';
 
         img.addEventListener('load', () => {
             statusLayer[keyStatus].status = 'ok';
@@ -381,16 +447,29 @@
             renderStatusLayer();
         });
 
-        img.src = urlBase + "?t=" + new Date().getTime();
+        if (autoAdd) {
+            statusLayer[keyStatus].status = 'loading';
+            img.src = urlBase + "?t=" + new Date().getTime();
+        } else {
+            statusLayer[keyStatus].status = 'idle';
+        }
 
         const overlay = L.imageOverlay(img, bounds, options);
         overlay._imgEl = img;
         overlay._urlBase = urlBase;
+        overlay._bounds = bounds;
         overlay._keyStatus = keyStatus;
+
         overlay.perbaruiUrl = function(ts) {
+            const chk = document.getElementById(statusLayer[this._keyStatus].checkboxId);
+            if (!chk || !chk.checked) {
+                statusLayer[this._keyStatus].status = 'idle';
+                return;
+            }
             statusLayer[this._keyStatus].status = 'loading';
             this._imgEl.src = this._urlBase + "?t=" + ts;
         };
+
         return overlay;
     }
 
@@ -398,26 +477,36 @@
         URL_RADAR_EEC,
         boundsRadarJayapura,
         { opacity: 0.75, interactive: false },
-        'eec'
+        'eec',
+        true
     ).addTo(map);
 
     radarLayer = buatOverlayBMKG(
         URL_RADAR_CMAX,
         boundsRadarJayapura,
         { opacity: 0.75, interactive: false },
-        'cmax'
+        'cmax',
+        false
     );
 
     satelitRegion5 = buatOverlayBMKG(
         URL_SATELIT,
         boundsSatelitRegion5,
         { opacity: 0.50, interactive: false },
-        'satelit'
+        'satelit',
+        true
     ).addTo(map);
 
     function toggleLayer(layerObject, checkboxId) {
-        if (document.getElementById(checkboxId).checked) {
+        const isChecked = document.getElementById(checkboxId).checked;
+        if (isChecked) {
             map.addLayer(layerObject);
+            if (!layerObject._imgEl.src) {
+                statusLayer[layerObject._keyStatus].status = 'loading';
+                layerObject._imgEl.src = layerObject._urlBase + "?t=" + new Date().getTime();
+            } else if (statusLayer[layerObject._keyStatus].status === 'idle') {
+                layerObject.perbaruiUrl(new Date().getTime());
+            }
             if (geojsonLayer) geojsonLayer.bringToFront();
         } else {
             map.removeLayer(layerObject);
@@ -425,23 +514,394 @@
         renderStatusLayer();
     }
 
-    function perbaruiSemuaLayer() {
-        const ts = new Date().getTime();
-        if (radarLokalEEC) radarLokalEEC.perbaruiUrl(ts);
-        if (radarLayer) radarLayer.perbaruiUrl(ts);
-        if (satelitRegion5) satelitRegion5.perbaruiUrl(ts);
+    function perbaruiSemuaLayer(force = false) {
+        const nowTs = Date.now();
+        if (!force && nowTs - lastRefreshAt < 25000) return;
+        lastRefreshAt = nowTs;
+
+        if (document.getElementById('chkRadarEEC').checked && radarLokalEEC) {
+            radarLokalEEC.perbaruiUrl(nowTs);
+        }
+        if (document.getElementById('chkRadar').checked && radarLayer) {
+            radarLayer.perbaruiUrl(nowTs);
+        }
+        if (document.getElementById('chkRegion5').checked && satelitRegion5) {
+            satelitRegion5.perbaruiUrl(nowTs);
+        }
     }
 
-    setInterval(perbaruiSemuaLayer, 300000);
+    setInterval(() => perbaruiSemuaLayer(true), 300000);
 
+    // --- GEOMETRI & TOPOLOGI POLIGON UNTUK SMART ASSIST ---
     function getNamaKecamatan(feature) {
-        const p = feature.properties;
+        const p = feature.properties || {};
         return p.NAME_3 || p.KECAMATAN || p.NAME_2 || p.WADMKC || "Tanpa Nama";
+    }
+
+    function extractOuterRings(geometry) {
+        if (!geometry) return [];
+        if (geometry.type === 'Polygon') {
+            return geometry.coordinates && geometry.coordinates[0] ? [geometry.coordinates[0]] : [];
+        }
+        if (geometry.type === 'MultiPolygon') {
+            return (geometry.coordinates || []).map(poly => poly[0]).filter(Boolean);
+        }
+        return [];
+    }
+
+    function pointInRing(lat, lng, ring) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const xi = ring[i][0], yi = ring[i][1];
+            const xj = ring[j][0], yj = ring[j][1];
+            const intersect = ((yi > lat) !== (yj > lat)) &&
+                (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+            if (intersect) inside = !inside;
+        }
+        return inside;
+    }
+
+    function pointInFeature(lat, lng, entry) {
+        if (lat < entry.minLat || lat > entry.maxLat || lng < entry.minLng || lng > entry.maxLng) {
+            return false;
+        }
+        for (const ring of entry.rings) {
+            if (pointInRing(lat, lng, ring)) return true;
+        }
+        return false;
+    }
+
+    function approxRingAreaKm2(ring) {
+        if (!ring || ring.length < 3) return 0;
+        let areaDeg2 = 0;
+        let sumLat = 0;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            areaDeg2 += (ring[j][0] + ring[i][0]) * (ring[j][1] - ring[i][1]);
+            sumLat += ring[i][1];
+        }
+        const avgLat = sumLat / ring.length;
+        const kmPerDegLat = 111.0;
+        const kmPerDegLng = 111.32 * Math.cos(avgLat * Math.PI / 180);
+        return Math.abs(areaDeg2 * 0.5) * kmPerDegLat * kmPerDegLng;
+    }
+
+    function ringsTouch(ringA, ringB) {
+        const tol = 0.0035;
+        for (let i = 0; i < ringA.length; i += 2) {
+            const ax = ringA[i][0], ay = ringA[i][1];
+            for (let j = 0; j < ringB.length; j += 2) {
+                if (Math.abs(ax - ringB[j][0]) <= tol && Math.abs(ay - ringB[j][1]) <= tol) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function buildDistrictTopology(geojsonData) {
+        districtEntries.length = 0;
+        const features = geojsonData.features || [];
+
+        features.forEach((feat, idx) => {
+            const name = getNamaKecamatan(feat);
+            const rings = extractOuterRings(feat.geometry);
+            let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+            let areaKm2 = 0;
+
+            rings.forEach(ring => {
+                areaKm2 += approxRingAreaKm2(ring);
+                ring.forEach(([lng, lat]) => {
+                    if (lat < minLat) minLat = lat;
+                    if (lat > maxLat) maxLat = lat;
+                    if (lng < minLng) minLng = lng;
+                    if (lng > maxLng) maxLng = lng;
+                });
+            });
+
+            districtEntries.push({
+                id: idx,
+                name,
+                rings,
+                minLat,
+                maxLat,
+                minLng,
+                maxLng,
+                areaKm2: Math.max(areaKm2, 5),
+                neighbors: new Set()
+            });
+        });
+
+        for (let i = 0; i < districtEntries.length; i++) {
+            for (let j = i + 1; j < districtEntries.length; j++) {
+                const a = districtEntries[i];
+                const b = districtEntries[j];
+                const pad = 0.005;
+                const bboxOverlap = !(a.maxLng + pad < b.minLng || b.maxLng + pad < a.minLng ||
+                    a.maxLat + pad < b.minLat || b.maxLat + pad < a.minLat);
+                if (!bboxOverlap) continue;
+
+                let touches = false;
+                for (const rA of a.rings) {
+                    for (const rB of b.rings) {
+                        if (ringsTouch(rA, rB)) {
+                            touches = true;
+                            break;
+                        }
+                    }
+                    if (touches) break;
+                }
+                if (touches) {
+                    a.neighbors.add(b.name);
+                    b.neighbors.add(a.name);
+                }
+            }
+        }
+    }
+
+    // --- KLASIFIKASI WARNA ECHO RADAR (ANTI-CLUTTER) ---
+    // Mengambil piksel hujan sedang-lebat (kuning/oranye/merah/magenta),
+    // menyaring garis ring merah tipis (saturasi/rasio) & warna netral/teks/garis pantai.
+    function isModerateToHeavyEcho(r, g, b, a) {
+        if (a < 140) return false;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const sat = maxC - minC;
+
+        // Abaikan piksel abu-abu/putih/hitam (garis grid, label teks, garis pantai)
+        if (sat < 55 || maxC < 120) return false;
+
+        // Kuning / Oranye / Merah / Magenta (intensitas sedang hingga lebat)
+        const isYellowOrOrange = (r >= 175 && g >= 110 && b < 115 && (r - b) > 95);
+        const isRedOrMagenta = (r >= 175 && g < 95 && (r - g) > 95);
+
+        return isYellowOrOrange || isRedOrMagenta;
+    }
+
+    function getActiveRadarOverlay() {
+        const cmaxChk = document.getElementById('chkRadar');
+        const eecChk = document.getElementById('chkRadarEEC');
+
+        if (cmaxChk && cmaxChk.checked && radarLayer && statusLayer.cmax.status === 'ok') {
+            return radarLayer;
+        }
+        if (eecChk && eecChk.checked && radarLokalEEC && statusLayer.eec.status === 'ok') {
+            return radarLokalEEC;
+        }
+        return null;
+    }
+
+    function sampleRadarGrid(overlay, stepPx = 3) {
+        const img = overlay._imgEl;
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) return null;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+
+        let imgData;
+        try {
+            imgData = ctx.getImageData(0, 0, w, h).data;
+        } catch (err) {
+            return { corsBlocked: true };
+        }
+
+        const [[south, west], [north, east]] = overlay._bounds;
+        const cols = Math.ceil(w / stepPx);
+        const rows = Math.ceil(h / stepPx);
+        const rawMask = new Uint8Array(cols * rows);
+
+        for (let gy = 0; gy < rows; gy++) {
+            const py = Math.min(h - 1, gy * stepPx + Math.floor(stepPx / 2));
+            for (let gx = 0; gx < cols; gx++) {
+                const px = Math.min(w - 1, gx * stepPx + Math.floor(stepPx / 2));
+                const idx = (py * w + px) * 4;
+                if (isModerateToHeavyEcho(imgData[idx], imgData[idx + 1], imgData[idx + 2], imgData[idx + 3])) {
+                    rawMask[gy * cols + gx] = 1;
+                }
+            }
+        }
+
+        // Filter despeckle jendela 5x5: minimal 8 tetangga aktif agar garis ring tipis & speckle terbuang
+        const cleanMask = new Uint8Array(cols * rows);
+        for (let gy = 2; gy < rows - 2; gy++) {
+            for (let gx = 2; gx < cols - 2; gx++) {
+                if (!rawMask[gy * cols + gx]) continue;
+                let neighborsCount = 0;
+                for (let dy = -2; dy <= 2; dy++) {
+                    for (let dx = -2; dx <= 2; dx++) {
+                        if (rawMask[(gy + dy) * cols + (gx + dx)]) neighborsCount++;
+                    }
+                }
+                if (neighborsCount >= 8) {
+                    cleanMask[gy * cols + gx] = 1;
+                }
+            }
+        }
+
+        // Terapkan masker clutter tersimpan jika cocok dengan dimensi grid
+        const hasSavedMask = savedClutterMask &&
+            savedClutterMask.cols === cols &&
+            savedClutterMask.rows === rows &&
+            Array.isArray(savedClutterMask.cells);
+
+        const clutterSet = hasSavedMask ? new Set(savedClutterMask.cells) : null;
+
+        const points = [];
+        for (let gy = 2; gy < rows - 2; gy++) {
+            const lat = north - ((gy + 0.5) * stepPx / h) * (north - south);
+            for (let gx = 2; gx < cols - 2; gx++) {
+                const cellIdx = gy * cols + gx;
+                if (!cleanMask[cellIdx]) continue;
+                if (clutterSet && clutterSet.has(cellIdx)) continue;
+
+                const lng = west + ((gx + 0.5) * stepPx / w) * (east - west);
+                points.push({ lat, lng });
+            }
+        }
+
+        return {
+            corsBlocked: false,
+            cols,
+            rows,
+            cleanMask,
+            points,
+            hasSavedMask: Boolean(clutterSet)
+        };
+    }
+
+    function updateClutterButtonUI() {
+        const btn = document.getElementById('btnClutterMask');
+        if (!btn) return;
+        if (savedClutterMask && savedClutterMask.cells && savedClutterMask.cells.length > 0) {
+            btn.innerText = `🎯 Clutter Aktif (${savedClutterMask.cells.length}) • Hapus`;
+            btn.classList.add('active-mask');
+        } else {
+            btn.innerText = '🎯 Rekam Clutter Cerah';
+            btn.classList.remove('active-mask');
+        }
+    }
+
+    function toggleClutterMask() {
+        const statusEl = document.getElementById('smartStatus');
+        if (savedClutterMask && savedClutterMask.cells && savedClutterMask.cells.length > 0) {
+            savedClutterMask = null;
+            localStorage.removeItem(CLUTTER_STORAGE_KEY);
+            updateClutterButtonUI();
+            statusEl.innerText = 'Masker clutter tersimpan dihapus.';
+            return;
+        }
+
+        const overlay = getActiveRadarOverlay();
+        if (!overlay) {
+            statusEl.innerText = 'Aktifkan & pastikan layer Radar (CMAX/EEC) sudah termuat untuk merekam clutter.';
+            return;
+        }
+
+        const grid = sampleRadarGrid(overlay, 3);
+        if (!grid) return;
+        if (grid.corsBlocked) {
+            statusEl.innerText = 'Gagal membaca piksel (CORS). Pastikan header Access-Control-Allow-Origin aktif di Worker.';
+            return;
+        }
+
+        const cells = [];
+        for (let i = 0; i < grid.cleanMask.length; i++) {
+            if (grid.cleanMask[i]) cells.push(i);
+        }
+
+        savedClutterMask = {
+            cols: grid.cols,
+            rows: grid.rows,
+            cells
+        };
+        try {
+            localStorage.setItem(CLUTTER_STORAGE_KEY, JSON.stringify(savedClutterMask));
+        } catch (_) {}
+
+        updateClutterButtonUI();
+        statusEl.innerText = `Terekam ${cells.length} sel clutter tetap. Sel ini akan diabaikan saat Smart Assist dijalankan.`;
+    }
+
+    function runSmartAssist() {
+        const statusEl = document.getElementById('smartStatus');
+        const kondisiSelect = document.getElementById('kondisiCuaca');
+
+        if (!kondisiSelect.value) {
+            kondisiSelect.value = 'petir_angin';
+        }
+
+        if (!districtEntries.length) {
+            statusEl.innerText = 'Data poligon distrik belum siap.';
+            return;
+        }
+
+        const overlay = getActiveRadarOverlay();
+        if (!overlay) {
+            statusEl.innerText = 'Tidak ada layer radar aktif yang siap dibaca. Centang Radar CMAX atau EEC.';
+            return;
+        }
+
+        const grid = sampleRadarGrid(overlay, 3);
+        if (!grid) return;
+        if (grid.corsBlocked) {
+            statusEl.innerText = 'Piksel diblokir CORS. Periksa Access-Control-Allow-Origin pada Worker.';
+            return;
+        }
+
+        const hitCounts = new Map();
+        for (const pt of grid.points) {
+            for (const entry of districtEntries) {
+                if (pointInFeature(pt.lat, pt.lng, entry)) {
+                    hitCounts.set(entry.name, (hitCounts.get(entry.name) || 0) + 1);
+                }
+            }
+        }
+
+        const recommendedUtama = [];
+        for (const entry of districtEntries) {
+            const hits = hitCounts.get(entry.name) || 0;
+            // Distrik luas butuh minimal 3 titik sampel; distrik kecil butuh minimal 2 titik setelah filter 5x5
+            const minHits = entry.areaKm2 > 400 ? 3 : 2;
+            if (hits >= minHits) {
+                recommendedUtama.push(entry.name);
+            }
+        }
+
+        // Rekomendasi Perluasan (Kuning): distrik tetangga langsung dari Wilayah Utama
+        const candidateLuas = new Set();
+        recommendedUtama.forEach(namaUtama => {
+            const entry = districtEntries.find(d => d.name === namaUtama);
+            if (!entry) return;
+            entry.neighbors.forEach(tetangga => {
+                if (!recommendedUtama.includes(tetangga)) {
+                    candidateLuas.add(tetangga);
+                }
+            });
+        });
+
+        wilayahUtama = recommendedUtama;
+        wilayahLuas = Array.from(candidateLuas);
+
+        updateMapStyles();
+        generateText();
+
+        const layerLabel = overlay === radarLayer ? 'Radar CMAX' : 'Radar EEC';
+        if (wilayahUtama.length === 0) {
+            statusEl.innerText = `${layerLabel}: Tidak terdeteksi klaster hujan sedang-lebat signifikan (clutter tersaring).`;
+        } else {
+            statusEl.innerText = `${layerLabel}: ${wilayahUtama.length} distrik utama, ${wilayahLuas.length} perluasan. Silakan koreksi manual bila perlu.`;
+        }
     }
 
     fetch('jyp kec.geojson')
         .then(res => res.json())
         .then(data => {
+            buildDistrictTopology(data);
+
             geojsonLayer = L.geoJSON(data, {
                 style: () => ({ fillColor: '#3186cc', weight: 1.5, color: '#2c3e50', fillOpacity: 0.08 }),
                 onEachFeature: (feature, layer) => {
@@ -624,11 +1084,14 @@
         const judulHeader = jenis === 'update' ? 'Update Peringatan Dini Cuaca Kabupaten Jayapura' : 'Peringatan Dini Cuaca Kabupaten Jayapura';
         const frasaPotensi = jenis === 'update' ? 'Masih berpotensi terjadi' : 'Berpotensi terjadi';
 
+        const barisLuas = wilayahLuas.length
+            ? `\nDan dapat meluas ke wilayah Kabupaten Jayapura: ${strLuas} dan Sekitarnya.`
+            : '';
+
         document.getElementById('teksHasil').value =
 `${judulHeader}
 Tanggal ${tglRilisStr} pukul ${rilisFormatted} WIT
-${frasaPotensi} ${frasaCuaca} pada pukul ${berlakuFormatted} WIT di Kabupaten Jayapura: ${strUtama} dan Sekitarnya.
-Dan dapat meluas ke wilayah Kabupaten Jayapura: ${strLuas} dan Sekitarnya.
+${frasaPotensi} ${frasaCuaca} pada pukul ${berlakuFormatted} WIT di Kabupaten Jayapura: ${strUtama} dan Sekitarnya.${barisLuas}
 Kondisi ini diperkirakan masih akan berlangsung hingga Tanggal ${tglSelesaiStr} pukul ${selesaiFormatted} WIT.
 
 Prakirawan - BMKG Sentani https://bmkg.go.id`;
@@ -640,6 +1103,7 @@ Prakirawan - BMKG Sentani https://bmkg.go.id`;
         isManualTime = false;
         updateMapStyles();
         setInitialTime();
+        document.getElementById('smartStatus').innerText = 'Filter despeckle 5×5 aktif untuk meredam bintik clutter & ring radar.';
     }
 
     function copyToClipboard() {
@@ -650,11 +1114,12 @@ Prakirawan - BMKG Sentani https://bmkg.go.id`;
         alert("Teks peringatan dini berhasil disalin!");
     }
 
+    updateClutterButtonUI();
     setInitialTime();
 
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
-            perbaruiSemuaLayer();
+            perbaruiSemuaLayer(false);
         }
     });
 </script>
