@@ -3,10 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EWS BMKG Sentani - WebGIS</title>
+    <title>MEWS Stamet Sentani</title>
+
+    <!-- Favicon bawaan (Ikon Radar Cuaca SVG - langsung muncul di tab browser) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230284c7'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23e0f2fe' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ccircle cx='32' cy='32' r='12' fill='none' stroke='%23e0f2fe' stroke-width='2.5'/%3E%3Cpath d='M32 32 L50 16 A24 24 0 0 1 56 32 Z' fill='%234ade80' fill-opacity='0.85'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23facc15'/%3E%3C/svg%3E">
+    
+    <!-- OPSIONAL: Jika sudah upload file 'logo-bmkg.png' di folder GitHub yang sama, hapus baris favicon SVG di atas lalu aktifkan baris di bawah ini: -->
+    <!-- <link rel="icon" type="image/png" href="logo-bmkg.png"> -->
+
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
+        /* Mode Gelap (Soft Dark Slate - lebih terang & nyaman di mata) */
         body {
             margin: 0;
             padding: 16px;
@@ -15,8 +23,8 @@
             font-family: Arial, sans-serif;
             display: flex;
             gap: 16px;
-            background: #121212;
-            color: #fff;
+            background: #1e293b;
+            color: #f1f5f9;
             transition: background 0.3s, color 0.3s;
             overflow: hidden;
         }
@@ -35,13 +43,31 @@
             padding-right: 4px;
             box-sizing: border-box;
         }
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .brand-logo {
+            width: 26px;
+            height: 26px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            object-fit: contain;
+        }
         textarea {
             width: 100%;
             flex: 1;
             min-height: 150px;
-            background: #1e1e1e;
-            color: #00ff66;
-            border: 1px solid #444;
+            background: #283548;
+            color: #4ade80;
+            border: 1px solid #475569;
             border-radius: 5px;
             padding: 10px;
             font-family: monospace;
@@ -60,28 +86,28 @@
             flex: 1;
             padding: 9px 8px;
             border-radius: 5px;
-            border: 1.5px solid #d9534f;
-            background: #222;
-            color: #ddd;
+            border: 1.5px solid #ef4444;
+            background: #334155;
+            color: #f1f5f9;
             font-weight: bold;
             font-size: 12px;
             cursor: pointer;
             transition: all 0.2s;
         }
         .jenis-btn:hover {
-            background: #2e2e2e;
+            background: #3e4e66;
         }
         .jenis-btn.active-baru {
             background: #0284c7;
-            border-color: #0284c7;
+            border-color: #38bdf8;
             color: #ffffff;
             box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
         }
         .jenis-btn.active-update {
-            background: #6d28d9;
-            border-color: #6d28d9;
+            background: #7c3aed;
+            border-color: #a78bfa;
             color: #ffffff;
-            box-shadow: 0 2px 6px rgba(109, 40, 217, 0.35);
+            box-shadow: 0 2px 6px rgba(124, 58, 237, 0.35);
         }
 
         /* Tombol Mode Klik Peta */
@@ -98,14 +124,14 @@
             font-weight: bold;
             width: 50%;
             transition: all 0.2s;
-            opacity: 0.45;
+            opacity: 0.5;
         }
-        .btn-utama { background: #ff4d4d; color: white; }
-        .btn-luas { background: #ffcc00; color: black; }
+        .btn-utama { background: #ef4444; color: white; }
+        .btn-luas { background: #facc15; color: #111; }
         .mode-btn.active {
             opacity: 1;
             transform: scale(1.01);
-            box-shadow: 0 0 0 3px #008cba;
+            box-shadow: 0 0 0 3px #38bdf8;
         }
 
         .grid-time {
@@ -116,32 +142,32 @@
         input[type="time"], select {
             padding: 7px;
             border-radius: 5px;
-            border: 1px solid #444;
-            background: #222;
-            color: white;
+            border: 1px solid #475569;
+            background: #334155;
+            color: #f8fafc;
             width: 100%;
             box-sizing: border-box;
             transition: background 0.3s, color 0.3s;
         }
         .select-wajib {
-            border: 1.5px solid #d9534f !important;
+            border: 1.5px solid #ef4444 !important;
         }
         .select-terisi {
-            border: 1.5px solid #00802b !important;
+            border: 1.5px solid #22c55e !important;
         }
-        label { font-size: 12px; color: #ccc; }
+        label { font-size: 12px; color: #cbd5e1; }
         .action-btn {
             padding: 8px;
-            background: #333;
-            color: white;
-            border: 1px solid #555;
+            background: #334155;
+            color: #f1f5f9;
+            border: 1px solid #475569;
             border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
         }
-        .action-btn:hover { background: #444; }
+        .action-btn:hover { background: #475569; }
         .btn-copy {
-            background: #008cba;
+            background: #0284c7;
             border: none;
             padding: 12px;
             font-size: 14px;
@@ -149,13 +175,13 @@
             color: #fff;
             flex-shrink: 0;
         }
-        .btn-copy:hover { background: #007399; }
+        .btn-copy:hover { background: #0369a1; }
 
         .layer-box {
-            background: #1e1e1e;
+            background: #283548;
             padding: 10px;
             border-radius: 5px;
-            border: 1px solid #333;
+            border: 1px solid #475569;
             font-size: 12px;
             display: flex;
             flex-direction: column;
@@ -173,25 +199,25 @@
             align-items: center;
             gap: 8px;
         }
-        .lbl-eec { font-weight: bold; color: #00aaff; }
-        .lbl-cmax { font-weight: bold; color: #00ff66; }
-        .lbl-sat { font-weight: bold; color: #ffcc00; }
+        .lbl-eec { font-weight: bold; color: #38bdf8; }
+        .lbl-cmax { font-weight: bold; color: #4ade80; }
+        .lbl-sat { font-weight: bold; color: #facc15; }
 
         .status-update {
-            background: #2a2a2a;
+            background: #283548;
             padding: 8px;
             border-radius: 5px;
-            border: 1px solid #333;
-            border-left: 4px solid #00ff66;
+            border: 1px solid #475569;
+            border-left: 4px solid #4ade80;
             font-size: 11px;
-            color: #ddd;
+            color: #e2e8f0;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 8px;
             transition: background 0.3s;
         }
-        .waktu-teks { font-weight: bold; color: #00ff66; text-align: right; }
+        .waktu-teks { font-weight: bold; color: #4ade80; text-align: right; }
 
         /* Light Mode */
         body.light-mode { background: #eef2f5; color: #111; }
@@ -209,10 +235,11 @@
         body.light-mode textarea { background: #ffffff; color: #00802b; border-color: #ccc; }
         body.light-mode input[type="time"],
         body.light-mode select { background: #ffffff; color: #111; border-color: #ccc; }
-        body.light-mode .jenis-btn { background: #ffffff; color: #222; }
+        body.light-mode .jenis-btn { background: #ffffff; color: #222; border-color: #d9534f; }
         body.light-mode .jenis-btn:hover { background: #f3f4f6; }
-        body.light-mode .jenis-btn.active-baru { background: #0284c7; color: #ffffff; }
-        body.light-mode .jenis-btn.active-update { background: #6d28d9; color: #ffffff; }
+        body.light-mode .jenis-btn.active-baru { background: #0284c7; border-color: #0284c7; color: #ffffff; }
+        body.light-mode .jenis-btn.active-update { background: #6d28d9; border-color: #6d28d9; color: #ffffff; }
+        body.light-mode .mode-btn.active { box-shadow: 0 0 0 3px #008cba; }
         body.light-mode label { color: #555; }
         body.light-mode .action-btn { background: #e0e0e0; color: #111; border-color: #bbb; }
         body.light-mode .action-btn:hover { background: #d0d0d0; }
@@ -220,17 +247,20 @@
         body.light-mode .btn-copy:hover { background: #007399; }
 
         .btn-theme {
-            background: #333;
-            color: #fff;
-            border: 1px solid #555;
+            background: #334155;
+            color: #f8fafc;
+            border: 1px solid #475569;
             padding: 5px 10px;
             border-radius: 5px;
             cursor: pointer;
             font-size: 12px;
             font-weight: bold;
             transition: all 0.3s;
+            white-space: nowrap;
         }
+        .btn-theme:hover { background: #475569; }
         body.light-mode .btn-theme { background: #ffffff; color: #111; border-color: #ccc; }
+        body.light-mode .btn-theme:hover { background: #f1f5f9; }
 
         /* Responsif Tampilan HP / Layar Kecil */
         @media (max-width: 768px) {
@@ -270,8 +300,12 @@
 <div id="map"></div>
 
 <div id="panel">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-        <h2 style="margin: 0; font-size: 18px;">EWS BMKG Sentani</h2>
+    <div class="header-bar">
+        <div class="brand-title">
+            <!-- Ikon Radar kecil di samping judul (bisa diganti src="logo-bmkg.png" jika sudah upload logo) -->
+            <img class="brand-logo" alt="Logo MEWS" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230284c7'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23e0f2fe' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Ccircle cx='32' cy='32' r='12' fill='none' stroke='%23e0f2fe' stroke-width='2.5'/%3E%3Cpath d='M32 32 L50 16 A24 24 0 0 1 56 32 Z' fill='%234ade80' fill-opacity='0.85'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23facc15'/%3E%3C/svg%3E">
+            <h2 style="margin: 0; font-size: 18px;">MEWS Stamet Sentani</h2>
+        </div>
         <button id="btnTheme" class="btn-theme" onclick="toggleTheme()">🌙 Mode Gelap</button>
     </div>
 
@@ -332,7 +366,7 @@
     <div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <label>Mode Klik Peta:</label>
-            <span id="indikatorMode" style="font-size: 11px; font-weight: bold; color: #d9534f;">● Mode: Wilayah Utama (Merah)</span>
+            <span id="indikatorMode" style="font-size: 11px; font-weight: bold; color: #ef4444;">● Mode: Wilayah Utama (Merah)</span>
         </div>
         <div class="mode-btn-group">
             <button type="button" id="btnUtama" class="mode-btn btn-utama active" onclick="setMode('utama')">Wilayah Utama (Merah)</button>
@@ -395,7 +429,8 @@
 
     function updateStatusLabels() {
         const isLight = document.body.classList.contains('light-mode');
-        const warnaOk = isLight ? '#00802b' : '#00ff66';
+        const warnaOk = isLight ? '#00802b' : '#4ade80';
+        const warnaMerah = isLight ? '#d9534f' : '#f87171';
 
         const lblJenis = document.getElementById('lblJenis');
         const indJenis = document.getElementById('indikatorJenis');
@@ -408,9 +443,9 @@
             indJenis.innerText = '✔ Update Peringatan';
             indJenis.style.color = warnaOk;
         } else {
-            lblJenis.style.color = '#d9534f';
+            lblJenis.style.color = warnaMerah;
             indJenis.innerText = '● Belum dipilih';
-            indJenis.style.color = '#d9534f';
+            indJenis.style.color = warnaMerah;
         }
 
         const elKondisi = document.getElementById('kondisiCuaca');
@@ -422,7 +457,7 @@
         } else {
             elKondisi.classList.add('select-wajib');
             elKondisi.classList.remove('select-terisi');
-            lblKondisi.style.color = '#d9534f';
+            lblKondisi.style.color = warnaMerah;
         }
     }
 
@@ -472,15 +507,16 @@
 
         if (aktif.length === 0) {
             label.innerText = 'Semua layer nonaktif';
-            label.style.color = isLight ? '#666' : '#aaa';
-            box.style.borderLeftColor = '#888';
+            label.style.color = isLight ? '#666' : '#94a3b8';
+            box.style.borderLeftColor = '#94a3b8';
             return;
         }
 
         if (gagal.length > 0 && sukses.length === 0) {
+            const warnaError = isLight ? '#d9534f' : '#f87171';
             label.innerText = 'Gagal memuat layer BMKG (diblokir server)';
-            label.style.color = '#d9534f';
-            box.style.borderLeftColor = '#d9534f';
+            label.style.color = warnaError;
+            box.style.borderLeftColor = warnaError;
             return;
         }
 
@@ -492,13 +528,13 @@
         if (gagal.length > 0) {
             const namaGagal = gagal.map(g => g.nama).join(', ');
             label.innerText = `Sebagian gagal (${namaGagal}) - ${jam}:${menit} WIT`;
-            label.style.color = isLight ? '#b86e00' : '#ffcc00';
-            box.style.borderLeftColor = '#ffcc00';
+            label.style.color = isLight ? '#b86e00' : '#facc15';
+            box.style.borderLeftColor = '#facc15';
             return;
         }
 
         if (sukses.length > 0) {
-            const warnaOk = isLight ? '#00802b' : '#00ff66';
+            const warnaOk = isLight ? '#00802b' : '#4ade80';
             label.innerText = `Terakhir ditarik: ${jam}:${menit}:${detik} WIT`;
             label.style.color = warnaOk;
             box.style.borderLeftColor = warnaOk;
@@ -638,10 +674,10 @@
         const labelMode = document.getElementById('indikatorMode');
         if (mode === 'utama') {
             labelMode.innerText = "● Mode: Wilayah Utama (Merah)";
-            labelMode.style.color = "#d9534f";
+            labelMode.style.color = "#ef4444";
         } else {
             labelMode.innerText = "● Mode: Perluasan (Kuning)";
-            labelMode.style.color = "#e6a800";
+            labelMode.style.color = "#eab308";
         }
     }
 
