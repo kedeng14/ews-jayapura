@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EWS BMKG Sentani - WebGIS</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -49,6 +50,41 @@
             resize: vertical;
             transition: background 0.3s, color 0.3s;
         }
+
+        /* Tombol 1-Tap Jenis Peringatan */
+        .jenis-btn-group {
+            display: flex;
+            gap: 8px;
+        }
+        .jenis-btn {
+            flex: 1;
+            padding: 9px 8px;
+            border-radius: 5px;
+            border: 1.5px solid #d9534f;
+            background: #222;
+            color: #ddd;
+            font-weight: bold;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .jenis-btn:hover {
+            background: #2e2e2e;
+        }
+        .jenis-btn.active-baru {
+            background: #0284c7;
+            border-color: #0284c7;
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+        }
+        .jenis-btn.active-update {
+            background: #6d28d9;
+            border-color: #6d28d9;
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(109, 40, 217, 0.35);
+        }
+
+        /* Tombol Mode Klik Peta */
         .mode-btn-group {
             display: flex;
             justify-content: space-between;
@@ -71,13 +107,14 @@
             transform: scale(1.01);
             box-shadow: 0 0 0 3px #008cba;
         }
+
         .grid-time {
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
             gap: 10px;
         }
         input[type="time"], select {
-            padding: 6px;
+            padding: 7px;
             border-radius: 5px;
             border: 1px solid #444;
             background: #222;
@@ -85,6 +122,12 @@
             width: 100%;
             box-sizing: border-box;
             transition: background 0.3s, color 0.3s;
+        }
+        .select-wajib {
+            border: 1.5px solid #d9534f !important;
+        }
+        .select-terisi {
+            border: 1.5px solid #00802b !important;
         }
         label { font-size: 12px; color: #ccc; }
         .action-btn {
@@ -100,10 +143,11 @@
         .btn-copy {
             background: #008cba;
             border: none;
-            padding: 10px;
+            padding: 12px;
             font-size: 14px;
             width: 100%;
             color: #fff;
+            flex-shrink: 0;
         }
         .btn-copy:hover { background: #007399; }
 
@@ -122,6 +166,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 6px;
         }
         .layer-controls {
             display: flex;
@@ -148,6 +193,7 @@
         }
         .waktu-teks { font-weight: bold; color: #00ff66; text-align: right; }
 
+        /* Light Mode */
         body.light-mode { background: #eef2f5; color: #111; }
         body.light-mode .layer-box { background: #ffffff; border-color: #ccc; color: #222; }
         body.light-mode .status-update {
@@ -163,6 +209,10 @@
         body.light-mode textarea { background: #ffffff; color: #00802b; border-color: #ccc; }
         body.light-mode input[type="time"],
         body.light-mode select { background: #ffffff; color: #111; border-color: #ccc; }
+        body.light-mode .jenis-btn { background: #ffffff; color: #222; }
+        body.light-mode .jenis-btn:hover { background: #f3f4f6; }
+        body.light-mode .jenis-btn.active-baru { background: #0284c7; color: #ffffff; }
+        body.light-mode .jenis-btn.active-update { background: #6d28d9; color: #ffffff; }
         body.light-mode label { color: #555; }
         body.light-mode .action-btn { background: #e0e0e0; color: #111; border-color: #bbb; }
         body.light-mode .action-btn:hover { background: #d0d0d0; }
@@ -181,6 +231,38 @@
             transition: all 0.3s;
         }
         body.light-mode .btn-theme { background: #ffffff; color: #111; border-color: #ccc; }
+
+        /* Responsif Tampilan HP / Layar Kecil */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+                height: auto;
+                min-height: 100dvh;
+                overflow-y: auto;
+                padding: 10px;
+                gap: 12px;
+            }
+            #map {
+                width: 100%;
+                height: 45vh;
+                min-height: 270px;
+                flex-shrink: 0;
+            }
+            #panel {
+                width: 100%;
+                height: auto;
+                overflow-y: visible;
+                padding-right: 0;
+                padding-bottom: 28px;
+            }
+            textarea {
+                flex: none;
+                min-height: 185px;
+            }
+            .grid-time {
+                gap: 6px;
+            }
+        }
     </style>
 </head>
 <body class="light-mode">
@@ -189,7 +271,7 @@
 
 <div id="panel">
     <div style="display: flex; justify-content: space-between; align-items: center;">
-        <h2 style="margin: 0;">EWS BMKG Sentani</h2>
+        <h2 style="margin: 0; font-size: 18px;">EWS BMKG Sentani</h2>
         <button id="btnTheme" class="btn-theme" onclick="toggleTheme()">🌙 Mode Gelap</button>
     </div>
 
@@ -204,7 +286,7 @@
             <div class="layer-controls">
                 <input type="checkbox" id="chkRadarEEC" checked onchange="toggleLayer(radarLokalEEC, 'chkRadarEEC')">
                 <label for="chkRadarEEC">Tampil</label>
-                <input type="range" min="0.1" max="1" step="0.1" value="0.75" oninput="radarLokalEEC.setOpacity(this.value)" style="width: 70px;">
+                <input type="range" min="0.1" max="1" step="0.1" value="0.75" oninput="radarLokalEEC.setOpacity(this.value)" style="width: 65px;">
             </div>
         </div>
 
@@ -213,7 +295,7 @@
             <div class="layer-controls">
                 <input type="checkbox" id="chkRadar" onchange="toggleLayer(radarLayer, 'chkRadar')">
                 <label for="chkRadar">Tampil</label>
-                <input type="range" min="0.1" max="1" step="0.1" value="0.75" oninput="radarLayer.setOpacity(this.value)" style="width: 70px;">
+                <input type="range" min="0.1" max="1" step="0.1" value="0.75" oninput="radarLayer.setOpacity(this.value)" style="width: 65px;">
             </div>
         </div>
 
@@ -222,22 +304,25 @@
             <div class="layer-controls">
                 <input type="checkbox" id="chkRegion5" checked onchange="toggleLayer(satelitRegion5, 'chkRegion5')">
                 <label for="chkRegion5">Tampil</label>
-                <input type="range" min="0.1" max="1" step="0.1" value="0.5" oninput="satelitRegion5.setOpacity(this.value)" style="width: 70px;">
+                <input type="range" min="0.1" max="1" step="0.1" value="0.5" oninput="satelitRegion5.setOpacity(this.value)" style="width: 65px;">
             </div>
         </div>
     </div>
 
-    <div>
-        <label>Jenis Peringatan:</label>
-        <select id="jenisPeringatan" onchange="generateText()">
-            <option value="baru">Peringatan Dini Cuaca (Awal)</option>
-            <option value="update">Update Peringatan Dini Cuaca</option>
-        </select>
+    <div id="sectionJenis">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <label id="lblJenis" style="font-weight: bold; color: #d9534f;">Jenis Peringatan (Wajib Dipilih):</label>
+            <span id="indikatorJenis" style="font-size: 11px; font-weight: bold; color: #d9534f;">● Belum dipilih</span>
+        </div>
+        <div class="jenis-btn-group">
+            <button type="button" id="btnJenisBaru" class="jenis-btn" onclick="setJenisPeringatan('baru')">📢 Peringatan Awal</button>
+            <button type="button" id="btnJenisUpdate" class="jenis-btn" onclick="setJenisPeringatan('update')">🔄 Update Peringatan</button>
+        </div>
     </div>
 
     <div>
-        <label style="font-weight: bold; color: #d9534f;">Kondisi Cuaca (Wajib Dipilih):</label>
-        <select id="kondisiCuaca" onchange="generateText()" style="border-color: #d9534f;">
+        <label id="lblKondisi" style="font-weight: bold; color: #d9534f;">Kondisi Cuaca (Wajib Dipilih):</label>
+        <select id="kondisiCuaca" class="select-wajib" onchange="handleKondisiChange()">
             <option value="">-- Pilih Kondisi Cuaca Dahulu --</option>
             <option value="sedang_lebat">Hujan Sedang - Lebat</option>
             <option value="petir_angin">Hujan Sedang - Lebat disertai Kilat/Petir & Angin Kencang</option>
@@ -250,8 +335,8 @@
             <span id="indikatorMode" style="font-size: 11px; font-weight: bold; color: #d9534f;">● Mode: Wilayah Utama (Merah)</span>
         </div>
         <div class="mode-btn-group">
-            <button id="btnUtama" class="mode-btn btn-utama active" onclick="setMode('utama')">Wilayah Utama (Merah)</button>
-            <button id="btnLuas" class="mode-btn btn-luas" onclick="setMode('luas')">Perluasan (Kuning)</button>
+            <button type="button" id="btnUtama" class="mode-btn btn-utama active" onclick="setMode('utama')">Wilayah Utama (Merah)</button>
+            <button type="button" id="btnLuas" class="mode-btn btn-luas" onclick="setMode('luas')">Perluasan (Kuning)</button>
         </div>
     </div>
 
@@ -271,16 +356,17 @@
     </div>
 
     <div>
-        <button onclick="resetSelection()" class="action-btn" style="width: 100%;">🔄 Reset Pilihan Peta</button>
+        <button type="button" onclick="resetSelection()" class="action-btn" style="width: 100%;">🔄 Reset Pilihan & Peta</button>
     </div>
 
     <h3 style="margin: 2px 0 0 0; font-size: 15px;">Format Teks Siap Rilis:</h3>
     <textarea id="teksHasil" readonly></textarea>
-    <button onclick="copyToClipboard()" class="action-btn btn-copy">📋 Salin Teks Peringatan</button>
+    <button type="button" id="btnCopy" onclick="copyToClipboard()" class="action-btn btn-copy">📋 Salin Teks Peringatan</button>
 </div>
 
 <script>
     let currentMode = 'utama';
+    let jenisPeringatan = '';
     let wilayahUtama = [];
     let wilayahLuas = [];
     let geojsonLayer;
@@ -298,21 +384,73 @@
     const URL_RADAR_EEC = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/eec";
     const URL_RADAR_CMAX = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/cmax";
     const URL_SATELIT = "https://proxy-bmkg-sentani.kedengverdyansyah.workers.dev/satelit";
-    // const URL_RADAR_EEC = "https://stamet-sentani.bmkg.go.id/radar/latest-image.png";
-    // const URL_RADAR_CMAX = "https://stamet-sentani.bmkg.go.id/radar/sidarma";
-    // const URL_SATELIT = "https://stamet-sentani.bmkg.go.id/radar/satellite-animation.gif";
 
     function toggleTheme() {
         document.body.classList.toggle('light-mode');
         const isLight = document.body.classList.contains('light-mode');
         document.getElementById('btnTheme').innerText = isLight ? '🌙 Mode Gelap' : '☀️ Mode Terang';
         renderStatusLayer();
+        updateStatusLabels();
+    }
+
+    function updateStatusLabels() {
+        const isLight = document.body.classList.contains('light-mode');
+        const warnaOk = isLight ? '#00802b' : '#00ff66';
+
+        const lblJenis = document.getElementById('lblJenis');
+        const indJenis = document.getElementById('indikatorJenis');
+        if (jenisPeringatan === 'baru') {
+            lblJenis.style.color = warnaOk;
+            indJenis.innerText = '✔ Peringatan Awal';
+            indJenis.style.color = warnaOk;
+        } else if (jenisPeringatan === 'update') {
+            lblJenis.style.color = warnaOk;
+            indJenis.innerText = '✔ Update Peringatan';
+            indJenis.style.color = warnaOk;
+        } else {
+            lblJenis.style.color = '#d9534f';
+            indJenis.innerText = '● Belum dipilih';
+            indJenis.style.color = '#d9534f';
+        }
+
+        const elKondisi = document.getElementById('kondisiCuaca');
+        const lblKondisi = document.getElementById('lblKondisi');
+        if (elKondisi.value) {
+            elKondisi.classList.remove('select-wajib');
+            elKondisi.classList.add('select-terisi');
+            lblKondisi.style.color = warnaOk;
+        } else {
+            elKondisi.classList.add('select-wajib');
+            elKondisi.classList.remove('select-terisi');
+            lblKondisi.style.color = '#d9534f';
+        }
+    }
+
+    function setJenisPeringatan(jenis) {
+        jenisPeringatan = jenis;
+        const btnBaru = document.getElementById('btnJenisBaru');
+        const btnUpdate = document.getElementById('btnJenisUpdate');
+
+        btnBaru.classList.toggle('active-baru', jenis === 'baru');
+        btnUpdate.classList.toggle('active-update', jenis === 'update');
+
+        updateStatusLabels();
+        generateText();
+    }
+
+    function handleKondisiChange() {
+        updateStatusLabels();
+        generateText();
     }
 
     const map = L.map('map').setView([-2.900000, 139.900000], 9);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors'
     }).addTo(map);
+
+    window.addEventListener('resize', () => {
+        map.invalidateSize();
+    });
 
     const boundsRadarJayapura = [[-4.823000, 138.235000], [-0.323000, 142.735000]];
     const boundsSatelitRegion5 = [[-15.394000, 129.963000], [5.348000, 150.005000]];
@@ -450,6 +588,17 @@
 
                     layer.on('click', () => {
                         const kondisi = document.getElementById('kondisiCuaca').value;
+
+                        if (!jenisPeringatan && !kondisi) {
+                            alert("Peringatan: Silakan pilih 'Jenis Peringatan' (Awal / Update) dan 'Kondisi Cuaca' terlebih dahulu sebelum memilih distrik pada peta!");
+                            document.getElementById('sectionJenis').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            return;
+                        }
+                        if (!jenisPeringatan) {
+                            alert("Peringatan: Silakan pilih 'Jenis Peringatan' (Peringatan Awal atau Update Peringatan) terlebih dahulu!");
+                            document.getElementById('sectionJenis').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            return;
+                        }
                         if (!kondisi) {
                             alert("Peringatan: Silakan pilih 'Kondisi Cuaca' terlebih dahulu sebelum memilih distrik pada peta!");
                             document.getElementById('kondisiCuaca').focus();
@@ -572,7 +721,6 @@
     }
 
     function generateText() {
-        const jenis = document.getElementById('jenisPeringatan').value;
         const kondisi = document.getElementById('kondisiCuaca').value;
         const rilisStr = document.getElementById('waktuRilis').value;
         const berlakuStr = document.getElementById('waktuBerlaku').value;
@@ -621,8 +769,16 @@
         const berlakuFormatted = formatJamDot(berlakuStr);
         const selesaiFormatted = formatJamDot(selesaiStr);
 
-        const judulHeader = jenis === 'update' ? 'Update Peringatan Dini Cuaca Kabupaten Jayapura' : 'Peringatan Dini Cuaca Kabupaten Jayapura';
-        const frasaPotensi = jenis === 'update' ? 'Masih berpotensi terjadi' : 'Berpotensi terjadi';
+        let judulHeader = "[PILIH JENIS PERINGATAN TERLEBIH DAHULU]";
+        let frasaPotensi = "[PILIH JENIS PERINGATAN]";
+
+        if (jenisPeringatan === 'baru') {
+            judulHeader = 'Peringatan Dini Cuaca Kabupaten Jayapura';
+            frasaPotensi = 'Berpotensi terjadi';
+        } else if (jenisPeringatan === 'update') {
+            judulHeader = 'Update Peringatan Dini Cuaca Kabupaten Jayapura';
+            frasaPotensi = 'Masih berpotensi terjadi';
+        }
 
         document.getElementById('teksHasil').value =
 `${judulHeader}
@@ -637,19 +793,43 @@ Prakirawan - BMKG Sentani https://bmkg.go.id`;
     function resetSelection() {
         wilayahUtama = [];
         wilayahLuas = [];
+        jenisPeringatan = '';
         isManualTime = false;
+
+        document.getElementById('btnJenisBaru').classList.remove('active-baru');
+        document.getElementById('btnJenisUpdate').classList.remove('active-update');
+        document.getElementById('kondisiCuaca').value = '';
+
+        updateStatusLabels();
         updateMapStyles();
         setInitialTime();
     }
 
     function copyToClipboard() {
+        const kondisi = document.getElementById('kondisiCuaca').value;
+        if (!jenisPeringatan || !kondisi) {
+            alert("Teks belum lengkap! Pastikan 'Jenis Peringatan' dan 'Kondisi Cuaca' sudah dipilih sebelum menyalin.");
+            return;
+        }
+
         const copyText = document.getElementById("teksHasil");
         copyText.select();
         copyText.setSelectionRange(0, 99999);
-        navigator.clipboard.writeText(copyText.value);
-        alert("Teks peringatan dini berhasil disalin!");
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(copyText.value).then(() => {
+                alert("Teks peringatan dini berhasil disalin!");
+            }).catch(() => {
+                document.execCommand("copy");
+                alert("Teks peringatan dini berhasil disalin!");
+            });
+        } else {
+            document.execCommand("copy");
+            alert("Teks peringatan dini berhasil disalin!");
+        }
     }
 
+    updateStatusLabels();
     setInitialTime();
 
     document.addEventListener("visibilitychange", () => {
